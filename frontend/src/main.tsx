@@ -6,7 +6,7 @@ import {Layout} from './components/layout/Layout'
 import {AboutPage} from './pages/AboutPage'
 import {AdvantagesPage} from './pages/AdvantagesPage'
 import {ContactsPage} from './pages/ContactsPage'
-import {HomeOverviewPage} from './pages/HomeOverviewPage'
+import {HomeLandingPage} from './pages/HomeLandingPage'
 import {LegalContentPage} from './pages/LegalContentPage'
 import {NotFoundPage} from './pages/NotFoundPage'
 import {ProductionRefinedPage} from './pages/ProductionRefinedPage'
@@ -27,7 +27,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <Route path="/client/*" element={<ClientPortalApp/>}/>
         <Route path="/workspace/*" element={<WorkspaceApp/>}/>
           <Route element={<Layout/>}>
-          <Route path="/" element={<HomeOverviewPage/>}/>
+          <Route path="/" element={<HomeLandingPage/>}/>
           <Route path="/about" element={<AboutPage/>}/>
           <Route path="/services" element={<ServicesPage/>}/>
           <Route path="/services/:slug" element={<ServiceDetailPage/>}/>
