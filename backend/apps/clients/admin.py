@@ -2,7 +2,7 @@ from django.contrib import admin, messages
 from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 
-from .models import Client, ClientBankAccount, ClientContact, ClientObject, Order, OrderNumberSequence
+from .models import Client, ClientBankAccount, ClientContact, ClientObject, Estimate, EstimateItem, Order, OrderNumberSequence
 
 
 class ClientContactInline(admin.TabularInline):
@@ -91,6 +91,21 @@ class OrderAdmin(admin.ModelAdmin):
     autocomplete_fields = ("client", "client_object")
     readonly_fields = ("id", "number", "created_at", "updated_at")
     date_hierarchy = "created_at"
+
+
+class EstimateItemInline(admin.TabularInline):
+    model = EstimateItem
+    extra = 0
+    fields = ("section", "name", "unit", "quantity", "cost_price", "sale_price", "discount_percent", "order")
+
+
+@admin.register(Estimate)
+class EstimateAdmin(admin.ModelAdmin):
+    list_display = ("order", "version", "title", "status", "vat_rate", "created_by", "updated_at")
+    list_filter = ("status", "vat_rate", "created_at")
+    search_fields = ("order__number", "order__title", "title")
+    readonly_fields = ("id", "version", "created_at", "updated_at")
+    inlines = (EstimateItemInline,)
 
 
 @admin.register(OrderNumberSequence)

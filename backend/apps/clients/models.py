@@ -2,7 +2,7 @@ import uuid
 from decimal import Decimal
 from django.conf import settings
 
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.utils import timezone
 
@@ -180,3 +180,52 @@ class OrderStatusHistory(models.Model):
     changed_by=models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT,related_name="order_status_changes")
     created_at=models.DateTimeField(auto_now_add=True)
     class Meta: ordering=("-created_at",)
+
+
+class Estimate(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Черновик"
+        REVIEW = "review", "На проверке"
+        APPROVED = "approved", "Утверждена"
+        ARCHIVED = "archived", "Архив"
+    id=models.UUIDField(primary_key=True,default=uuid.uuid4,editable=False)
+    order=models.ForeignKey(Order,on_delete=models.PROTECT,related_name="estimates",verbose_name="Заказ")
+    version=models.PositiveIntegerField("Версия",default=1)
+    title=models.CharField("Название",max_length=255,default="Смета")
+    status=models.CharField("Статус",max_length=16,choices=Status.choices,default=Status.DRAFT)
+    vat_rate=models.DecimalField("НДС, %",max_digits=5,decimal_places=2,default=Decimal("20.00"),validators=[MinValueValidator(Decimal("0")),MaxValueValidator(Decimal("100"))])
+    notes=models.TextField("Комментарий для клиента",blank=True)
+    internal_notes=models.TextField("Внутренний комментарий",blank=True)
+    created_by=models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT,related_name="created_estimates")
+    created_at=models.DateTimeField(auto_now_add=True); updated_at=models.DateTimeField(auto_now=True)
+    class Meta:
+        ordering=("-version",); constraints=[models.UniqueConstraint(fields=("order","version"),name="unique_estimate_version_per_order")]
+    @property
+    def cost_total(self): return sum((item.cost_total for item in self.items.all()),Decimal("0"))
+    @property
+    def subtotal(self): return sum((item.sale_total for item in self.items.all()),Decimal("0"))
+    @property
+    def vat_amount(self): return (self.subtotal*self.vat_rate/Decimal("100")).quantize(Decimal("0.01"))
+    @property
+    def total(self): return self.subtotal+self.vat_amount
+    @property
+    def margin(self): return self.subtotal-self.cost_total
+    def __str__(self): return f"{self.order.number} — {self.title} v{self.version}"
+
+
+class EstimateItem(models.Model):
+    id=models.UUIDField(primary_key=True,default=uuid.uuid4,editable=False)
+    estimate=models.ForeignKey(Estimate,on_delete=models.CASCADE,related_name="items",verbose_name="Смета")
+    section=models.CharField("Раздел",max_length=120,default="Основные работы")
+    name=models.CharField("Наименование",max_length=500); unit=models.CharField("Единица",max_length=32,default="шт.")
+    quantity=models.DecimalField("Количество",max_digits=14,decimal_places=3,default=Decimal("1"),validators=[MinValueValidator(Decimal("0"))])
+    cost_price=models.DecimalField("Себестоимость за единицу",max_digits=14,decimal_places=2,default=Decimal("0"),validators=[MinValueValidator(Decimal("0"))])
+    sale_price=models.DecimalField("Цена за единицу",max_digits=14,decimal_places=2,default=Decimal("0"),validators=[MinValueValidator(Decimal("0"))])
+    discount_percent=models.DecimalField("Скидка, %",max_digits=5,decimal_places=2,default=Decimal("0"),validators=[MinValueValidator(Decimal("0")),MaxValueValidator(Decimal("100"))])
+    client_note=models.CharField("Комментарий для клиента",max_length=500,blank=True); internal_note=models.CharField("Внутренний комментарий",max_length=500,blank=True); order=models.PositiveIntegerField("Порядок",default=0)
+    class Meta: ordering=("section","order","name")
+    @property
+    def cost_total(self): return (self.quantity*self.cost_price).quantize(Decimal("0.01"))
+    @property
+    def sale_total(self): return (self.quantity*self.sale_price*(Decimal("1")-self.discount_percent/Decimal("100"))).quantize(Decimal("0.01"))
+    def __str__(self): return self.name

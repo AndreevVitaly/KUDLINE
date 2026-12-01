@@ -1,6 +1,6 @@
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
-from apps.clients.models import Client, ClientContact, ClientObject, Order, OrderStatusHistory
+from apps.clients.models import Client, ClientContact, ClientObject, Estimate, EstimateItem, Order, OrderStatusHistory
 from apps.inquiries.models import Inquiry
 from .models import AuditEvent
 
@@ -31,6 +31,12 @@ class OrderSerializer(serializers.ModelSerializer):
         client=attrs.get("client",getattr(self.instance,"client",None)); obj=attrs.get("client_object",getattr(self.instance,"client_object",None))
         if obj and client and obj.client_id != client.id: raise serializers.ValidationError({"client_object":"Объект не принадлежит клиенту."})
         return attrs
+class EstimateItemSerializer(serializers.ModelSerializer):
+    cost_total=serializers.DecimalField(max_digits=16,decimal_places=2,read_only=True); sale_total=serializers.DecimalField(max_digits=16,decimal_places=2,read_only=True)
+    class Meta: model=EstimateItem; fields="__all__"
+class EstimateSerializer(serializers.ModelSerializer):
+    items=EstimateItemSerializer(many=True,read_only=True); cost_total=serializers.DecimalField(max_digits=16,decimal_places=2,read_only=True); subtotal=serializers.DecimalField(max_digits=16,decimal_places=2,read_only=True); vat_amount=serializers.DecimalField(max_digits=16,decimal_places=2,read_only=True); total=serializers.DecimalField(max_digits=16,decimal_places=2,read_only=True); margin=serializers.DecimalField(max_digits=16,decimal_places=2,read_only=True)
+    class Meta: model=Estimate; fields="__all__"; read_only_fields=("version","created_by","created_at","updated_at")
 class AuditSerializer(serializers.ModelSerializer):
     user_name=serializers.CharField(source="user.username",read_only=True)
     class Meta: model=AuditEvent; fields="__all__"
